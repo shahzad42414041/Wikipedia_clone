@@ -1,2 +1,15 @@
-# Wikipedia_clone
-A product encyclopedia with Wikipedia-style detail pages and an admin panel for full CRUD. Built with Node.js, Express, MongoDB and Tailwind CSS.Topics to add:nodejs express mongodb mongoose tailwindcss crud admin-panel product-catalog wiki rest-api
+Wikipedia 
+
+A product encyclopedia where every item gets its own in-depth, Wikipedia-style page.
+
+Features
+
+Browse products as cards, with search and category filter
+Detail pages with contents, overview, features, specifications, pros and cons, image gallery and related products
+Admin panel to add, edit and delete products, protected by a password
+Changes show on the website immediately
+REST API backed by MongoDB
+
+Tech stack
+
+Node.js, Express, MongoDB (Mongoose), HTML and Tailwind CSS
