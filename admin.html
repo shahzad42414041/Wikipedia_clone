@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin – ProductWiki</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/js/common.js"></script>
+  <script>tailwind.config = tailwindConfig;</script>
+  <style>dialog::backdrop{background:rgba(27,36,51,.5)}</style>
+</head>
+<body class="bg-sheet text-ink font-sans">
+  <div id="header"></div>
+
+  <!-- Sign in -->
+  <main id="loginView" class="max-w-sm mx-auto px-4 py-16">
+    <h1 class="font-serif text-3xl font-semibold">Admin sign in</h1>
+    <form id="loginForm" class="mt-6 space-y-3">
+      <label class="block text-sm font-medium" for="pw">Password</label>
+      <input id="pw" type="password" required class="w-full border border-line rounded-md px-3 py-2 bg-white focus:outline focus:outline-2 focus:outline-link">
+      <p id="loginErr" class="text-sm text-red-700 hidden"></p>
+      <button class="bg-link text-white rounded-md px-4 py-2 font-medium">Sign in</button>
+    </form>
+  </main>
+
+  <!-- Dashboard -->
+  <main id="adminView" class="hidden max-w-6xl mx-auto px-4 py-8">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h1 class="font-serif text-3xl font-semibold">Manage products</h1>
+      <div class="flex gap-2">
+        <button id="addBtn" class="bg-link text-white rounded-md px-4 py-2 text-sm font-medium">Add product</button>
+        <button id="logoutBtn" class="border border-line bg-white rounded-md px-4 py-2 text-sm">Sign out</button>
+      </div>
+    </div>
+
+    <div class="mt-6 bg-white border border-line rounded-md overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="bg-infobox text-left"><tr>
+          <th class="px-3 py-2 font-medium">Product</th><th class="px-3 py-2 font-medium">Category</th>
+          <th class="px-3 py-2 font-medium">Price</th><th class="px-3 py-2 font-medium">Featured</th>
+          <th class="px-3 py-2"></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p id="noRows" class="hidden text-muted mt-6">No products yet. Use “Add product” to create the first entry.</p>
+  </main>
+
+  <!-- Add / edit form -->
+  <dialog id="dlg" class="rounded-md border border-line p-0 w-[min(720px,95vw)] max-h-[92vh]">
+    <form id="form" class="flex flex-col max-h-[92vh]">
+      <div class="px-6 py-4 border-b border-line flex justify-between items-center">
+        <h2 id="dlgTitle" class="font-serif text-2xl"></h2>
+        <button type="button" id="closeBtn" class="text-muted text-2xl leading-none" aria-label="Close">×</button>
+      </div>
+      <div class="px-6 py-4 overflow-y-auto grid sm:grid-cols-2 gap-4 text-sm">
+        <label class="block sm:col-span-2">Name *<input name="name" required class="fld"></label>
+        <label class="block">Category *<input name="category" required placeholder="e.g. Laptops" class="fld"></label>
+        <label class="block">Brand<input name="brand" class="fld"></label>
+        <label class="block sm:col-span-2">Tagline (one sentence)<input name="tagline" maxlength="200" class="fld"></label>
+        <label class="block">Price (USD)<input name="price" type="number" min="0" step="0.01" class="fld"></label>
+        <label class="block">Rating (0–5)<input name="rating" type="number" min="0" max="5" step="0.1" class="fld"></label>
+        <label class="block sm:col-span-2">Main image URL<input name="image" type="url" class="fld"></label>
+        <label class="block sm:col-span-2">More image URLs (one per line)<textarea name="gallery" rows="2" class="fld"></textarea></label>
+        <label class="block sm:col-span-2">Overview (separate paragraphs with a blank line)<textarea name="description" rows="5" class="fld"></textarea></label>
+        <label class="block sm:col-span-2">Key features (one per line)<textarea name="features" rows="4" class="fld"></textarea></label>
+        <label class="block sm:col-span-2">Specifications (one per line, as “Name: Value”)<textarea name="specs" rows="4" class="fld"></textarea></label>
+        <label class="block">Pros (one per line)<textarea name="pros" rows="3" class="fld"></textarea></label>
+        <label class="block">Cons (one per line)<textarea name="cons" rows="3" class="fld"></textarea></label>
+        <label class="block sm:col-span-2">Tags (comma separated)<input name="tags" class="fld"></label>
+        <label class="flex items-center gap-2 sm:col-span-2"><input name="featured" type="checkbox"> Show this product first on the home page</label>
+        <p id="formErr" class="text-red-700 sm:col-span-2 hidden"></p>
+      </div>
+      <div class="px-6 py-4 border-t border-line flex justify-end gap-2">
+        <button type="button" id="cancelBtn" class="border border-line bg-white rounded-md px-4 py-2 text-sm">Cancel</button>
+        <button class="bg-link text-white rounded-md px-4 py-2 text-sm font-medium">Save product</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-ink text-white text-sm px-4 py-2 rounded-md hidden"></div>
+  <style>.fld{display:block;width:100%;margin-top:4px;border:1px solid #D5D9E0;border-radius:6px;padding:8px 10px;background:#fff}.fld:focus{outline:2px solid #1F4FD8}</style>
+
+  <script>
+    document.getElementById('header').innerHTML = siteHeader('admin');
+    const $ = (id) => document.getElementById(id);
+    const lines = (s) => s.split('\n').map((x) => x.trim()).filter(Boolean);
+    let token = sessionStorage.getItem('pw_token') || '';
+    let products = [];
+    let editingId = null;
+
+    /* ---- API helper ---- */
+    async function api(url, method = 'GET', body) {
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401 && token) { logout(); }
+      if (!res.ok) throw new Error(data.error || 'Something went wrong.');
+      return data;
+    }
+    function toast(msg) {
+      const t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
+      clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 2500);
+    }
+
+    /* ---- Sign in / out ---- */
+    function showApp() {
+      $('loginView').classList.toggle('hidden', !!token);
+      $('adminView').classList.toggle('hidden', !token);
+      if (token) loadProducts();
+    }
+    function logout() { token = ''; sessionStorage.removeItem('pw_token'); showApp(); }
+    $('logoutBtn').onclick = logout;
+    $('loginForm').onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        const r = await api('/api/admin/login', 'POST', { password: $('pw').value });
+        token = r.token; sessionStorage.setItem('pw_token', token); $('pw').value = '';
+        $('loginErr').classList.add('hidden'); showApp();
+      } catch (err) { $('loginErr').textContent = err.message; $('loginErr').classList.remove('hidden'); }
+    };
+
+    /* ---- List (Read) ---- */
+    async function loadProducts() {
+      products = await (await fetch('/api/products')).json();
+      $('noRows').classList.toggle('hidden', products.length > 0);
+      $('rows').innerHTML = products.map((p) => `
+        <tr class="border-t border-line">
+          <td class="px-3 py-2"><div class="flex items-center gap-3">${img(p.image, p.name, 'w-12 h-10 object-cover rounded')}<span class="font-medium">${esc(p.name)}</span></div></td>
+          <td class="px-3 py-2">${esc(p.category)}</td>
+          <td class="px-3 py-2">${money(p.price)}</td>
+          <td class="px-3 py-2">${p.featured ? 'Yes' : 'No'}</td>
+          <td class="px-3 py-2 text-right whitespace-nowrap">
+            <a class="text-link hover:underline mr-3" href="/product.html?slug=${encodeURIComponent(p.slug)}" target="_blank">View on site</a>
+            <button class="text-link hover:underline mr-3" onclick="openForm('${p._id}')">Edit</button>
+            <button class="text-red-700 hover:underline" onclick="removeProduct('${p._id}')">Delete</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    /* ---- Create / Update ---- */
+    const form = $('form');
+    async function openForm(id) {
+      editingId = id || null;
+      form.reset(); $('formErr').classList.add('hidden');
+      $('dlgTitle').textContent = id ? 'Edit product' : 'Add product';
+      if (id) {
+        const { product: p } = await (await fetch('/api/products/' + id)).json(); // full details
+        const f = form.elements;
+        ['name', 'category', 'brand', 'tagline', 'price', 'rating', 'image'].forEach((k) => (f[k].value = p[k] ?? ''));
+        f.gallery.value = (p.gallery || []).join('\n');
+        f.description.value = p.description || '';
+        f.features.value = (p.features || []).join('\n');
+        f.specs.value = (p.specs || []).map((s) => `${s.key}: ${s.value}`).join('\n');
+        f.pros.value = (p.pros || []).join('\n');
+        f.cons.value = (p.cons || []).join('\n');
+        f.tags.value = (p.tags || []).join(', ');
+        f.featured.checked = !!p.featured;
+      }
+      $('dlg').showModal();
+    }
+    $('addBtn').onclick = () => openForm();
+    $('closeBtn').onclick = $('cancelBtn').onclick = () => $('dlg').close();
+
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const f = form.elements;
+      const body = {
+        name: f.name.value.trim(), category: f.category.value.trim(), brand: f.brand.value.trim(),
+        tagline: f.tagline.value.trim(), price: Number(f.price.value) || 0, rating: Number(f.rating.value) || 0,
+        image: f.image.value.trim(), gallery: lines(f.gallery.value), description: f.description.value.trim(),
+        features: lines(f.features.value),
+        specs: lines(f.specs.value).map((l) => {
+          const i = l.indexOf(':');
+          return i < 0 ? { key: l, value: '' } : { key: l.slice(0, i).trim(), value: l.slice(i + 1).trim() };
+        }),
+        pros: lines(f.pros.value), cons: lines(f.cons.value),
+        tags: f.tags.value.split(',').map((t) => t.trim()).filter(Boolean),
+        featured: f.featured.checked,
+      };
+      try {
+        await api(editingId ? '/api/products/' + editingId : '/api/products', editingId ? 'PUT' : 'POST', body);
+        $('dlg').close(); toast(editingId ? 'Product updated.' : 'Product added. It is now live on the site.');
+        loadProducts();
+      } catch (err) { $('formErr').textContent = err.message; $('formErr').classList.remove('hidden'); }
+    };
+
+    /* ---- Delete ---- */
+    async function removeProduct(id) {
+      const p = products.find((x) => x._id === id);
+      if (!confirm(`Delete “${p.name}”? This cannot be undone.`)) return;
+      try { await api('/api/products/' + id, 'DELETE'); toast('Product deleted.'); loadProducts(); }
+      catch (err) { toast(err.message); }
+    }
+
+    showApp();
+  </script>
+</body>
+</html>
